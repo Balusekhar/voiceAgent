@@ -5,6 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Rules for the codebase
 - Put all the types in a types folder and import them from there.
 - When ever a new route is added, at the end give me a curl and Postman request to test it.
+- Always ask questions when you are not sure about anything before writing code.
+- After writing code, if the user needs to do something may in code or in any dashboard, mention it in the last of your response. Mention it under **TODOs** heading.
 
 ## Commands
 

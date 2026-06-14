@@ -1,11 +1,13 @@
 import { Router, Request, Response, NextFunction } from "express";
 import twilio from "twilio";
 import { sendWhatsApp } from "../twilio.js";
+import { generateReply } from "../ai.js";
 
 export const whatsappRouter = Router();
 
-// Constant auto-reply sent for every inbound WhatsApp message (demo).
-const AUTO_REPLY = "Thanks for your message! This is an automated demo reply from voiceX. 🤖";
+// Reply used when the AI model is unavailable, so the webhook still returns
+// valid TwiML to Twilio instead of an error.
+const FALLBACK_REPLY = "Sorry, I'm having trouble responding right now. Please try again shortly.";
 
 // E.164 format: + followed by up to 15 digits. Pass the bare number here;
 // the `whatsapp:` channel prefix is added in the service layer.
@@ -38,12 +40,24 @@ whatsappRouter.post("/", async (req: Request, res: Response, next: NextFunction)
 
 /**
  * POST /api/whatsapp/incoming
- * Twilio's "When a message comes in" webhook. Replies to every inbound
- * message with a constant message via TwiML.
+ * Twilio's "When a message comes in" webhook. Generates a reply to the inbound
+ * message with the AI model and returns it via TwiML.
  */
-whatsappRouter.post("/incoming", (_req: Request, res: Response) => {
+whatsappRouter.post("/incoming", async (req: Request, res: Response) => {
+  // Twilio posts the inbound message text in the `Body` field.
+  const incoming = typeof req.body?.Body === "string" ? req.body.Body.trim() : "";
+
+  let reply: string;
+  try {
+    reply = incoming ? await generateReply(incoming) : FALLBACK_REPLY;
+  } catch (err) {
+    // Don't surface a 500 to Twilio — reply gracefully so the user sees something.
+    console.error("AI reply failed:", err);
+    reply = FALLBACK_REPLY;
+  }
+
   const twiml = new twilio.twiml.MessagingResponse();
-  twiml.message(AUTO_REPLY);
+  twiml.message(reply);
 
   res.type("text/xml").send(twiml.toString());
 });

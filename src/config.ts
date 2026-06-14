@@ -19,4 +19,9 @@ export const config = {
     // WhatsApp sender in E.164. For the Twilio Sandbox this is +14155238886.
     whatsappNumber: required("TWILIO_WHATSAPP_NUMBER"),
   },
+  openrouter: {
+    apiKey: required("OPENROUTER_API_KEY"),
+    // Default model slug passed to the OpenRouter provider. Override per-call as needed.
+    model: process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini",
+  },
 };

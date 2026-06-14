@@ -22,6 +22,10 @@ export type NewSession = typeof sessions.$inferInsert;
 export type Message = typeof messages.$inferSelect;
 export type NewMessage = typeof messages.$inferInsert;
 
+// Domain unions for the free-text status/direction columns.
+export type SessionStatus = "open" | "done";
+export type MessageDirection = "inbound" | "outbound";
+
 export type Task = typeof tasks.$inferSelect;
 export type NewTask = typeof tasks.$inferInsert;
 

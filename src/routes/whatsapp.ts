@@ -2,8 +2,22 @@ import { Router, Request, Response, NextFunction } from "express";
 import twilio from "twilio";
 import { sendWhatsApp } from "../twilio.js";
 import { generateReply } from "../ai.js";
+import { findOrCreateUser } from "../db/users.js";
+import { getOrCreateSession } from "../db/sessions.js";
+import { createMessage } from "../db/messages.js";
 
 export const whatsappRouter = Router();
+
+// Strips Twilio's "whatsapp:" channel prefix to get a bare E.164 number.
+function parseFrom(raw: unknown): string {
+  return typeof raw === "string" ? raw.replace(/^whatsapp:/, "").trim() : "";
+}
+
+// Empty TwiML — acknowledges the webhook with 200 without sending a TwiML reply
+// (we reply out-of-band via the REST API in `sendWhatsApp`).
+function ackTwiml(res: Response): void {
+  res.type("text/xml").send(new twilio.twiml.MessagingResponse().toString());
+}
 
 // Reply used when the AI model is unavailable, so the webhook still returns
 // valid TwiML to Twilio instead of an error.
@@ -40,24 +54,49 @@ whatsappRouter.post("/", async (req: Request, res: Response, next: NextFunction)
 
 /**
  * POST /api/whatsapp/incoming
- * Twilio's "When a message comes in" webhook. Generates a reply to the inbound
- * message with the AI model and returns it via TwiML.
+ * Twilio's "When a message comes in" webhook.
+ *
+ * Workflow:
+ *   1. parse `From` + `Body` from the webhook
+ *   2. findOrCreateUser(from)            — upsert the customer by phone
+ *   3. getOrCreateSession(user.id)       — reuse the open session or open a new one
+ *   4. persist the inbound (user) message
+ *   5. run the agent (LLM + tools)
+ *   6. persist the outbound (assistant) message and send it via the REST API
  */
 whatsappRouter.post("/incoming", async (req: Request, res: Response) => {
-  // Twilio posts the inbound message text in the `Body` field.
-  const incoming = typeof req.body?.Body === "string" ? req.body.Body.trim() : "";
+  // 1. Parse the webhook.
+  const from = parseFrom(req.body?.From);
+  const body = typeof req.body?.Body === "string" ? req.body.Body.trim() : "";
+  const twilioSid = typeof req.body?.MessageSid === "string" ? req.body.MessageSid : undefined;
 
-  let reply: string;
+  // Nothing actionable — ack so Twilio doesn't retry.
+  if (!from || !body) return ackTwiml(res);
+
   try {
-    reply = incoming ? await generateReply(incoming) : FALLBACK_REPLY;
+    // 2 + 3. User and session.
+    const user = await findOrCreateUser(from);
+    const session = await getOrCreateSession(user.id);
+
+    // 4. Persist the inbound message.
+    await createMessage({ sessionId: session.id, direction: "inbound", body, twilioSid });
+
+    // 5. Run the agent.
+    const reply = await generateReply(body);
+
+    // 6. Persist and send the outbound reply.
+    await createMessage({ sessionId: session.id, direction: "outbound", body: reply });
+    await sendWhatsApp({ to: from, body: reply });
   } catch (err) {
-    // Don't surface a 500 to Twilio — reply gracefully so the user sees something.
-    console.error("AI reply failed:", err);
-    reply = FALLBACK_REPLY;
+    console.error("WhatsApp inbound handling failed:", err);
+    // Best-effort fallback so the user isn't left hanging.
+    try {
+      await sendWhatsApp({ to: from, body: FALLBACK_REPLY });
+    } catch (sendErr) {
+      console.error("Fallback send failed:", sendErr);
+    }
   }
 
-  const twiml = new twilio.twiml.MessagingResponse();
-  twiml.message(reply);
-
-  res.type("text/xml").send(twiml.toString());
+  // Always ack Twilio with 200; the reply was sent out-of-band above.
+  return ackTwiml(res);
 });

@@ -1,6 +1,6 @@
 import twilio, { Twilio } from "twilio";
 import { config } from "./config.js";
-import type { SendSmsParams, SendWhatsAppParams, MessageResult } from "./types/messaging.js";
+import type { SendWhatsAppParams, MessageResult } from "./types/messaging.js";
 
 let client: Twilio | undefined;
 
@@ -27,20 +27,6 @@ function toResult(message: {
     from: message.from,
     body: message.body,
   };
-}
-
-/**
- * Sends an SMS message via Twilio.
- * See https://www.twilio.com/docs/messaging/quickstart/node
- */
-export async function sendSms({ to, body }: SendSmsParams): Promise<MessageResult> {
-  const message = await getClient().messages.create({
-    to,
-    from: config.twilio.phoneNumber,
-    body,
-  });
-
-  return toResult(message);
 }
 
 /**

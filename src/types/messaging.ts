@@ -1,8 +1,3 @@
-export interface SendSmsParams {
-  to: string;
-  body: string;
-}
-
 export interface SendWhatsAppParams {
   to: string;
   body: string;

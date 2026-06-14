@@ -1,6 +1,5 @@
 import express, { Request, Response, NextFunction } from "express";
 import { config } from "./config.js";
-import { smsRouter } from "./routes/sms.js";
 import { whatsappRouter } from "./routes/whatsapp.js";
 
 const app = express();
@@ -17,7 +16,6 @@ app.get("/health", (_req: Request, res: Response) => {
   res.json({ status: "ok", uptime: process.uptime() });
 });
 
-app.use("/api/sms", smsRouter);
 app.use("/api/whatsapp", whatsappRouter);
 
 // 404 handler

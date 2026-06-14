@@ -10,6 +10,8 @@ function required(name: string): string {
 
 export const config = {
   port: process.env.PORT ?? 3000,
+  // Neon Postgres connection string (postgresql://...). Used by Drizzle.
+  databaseUrl: required("DATABASE_URL"),
   twilio: {
     accountSid: required("TWILIO_ACCOUNT_SID"),
     authToken: required("TWILIO_AUTH_TOKEN"),

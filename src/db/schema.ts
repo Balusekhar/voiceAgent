@@ -22,7 +22,7 @@ export const sessions = pgTable("sessions", {
   userId: integer("user_id")
     .notNull()
     .references(() => users.id),
-  status: text("status").notNull().default("open"), // open | done
+  status: text("status", { enum: ["open", "done"] }).notNull().default("open"),
   // drives the staleness check; bumped on every update (mirrors Prisma @updatedAt)
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
@@ -46,11 +46,10 @@ export const tasks = pgTable("tasks", {
   sessionId: integer("session_id")
     .notNull()
     .references(() => sessions.id),
-  type: text("type").notNull(), // call | booking | reminder
   goal: text("goal").notNull(), // "find out where Alex is"
   target: text("target"), // "Alex" / "Olive Garden"
   number: text("number"), // E.164, once resolved
-  status: text("status").notNull().default("collecting"), // collecting | ready | calling | done | failed
+  status: text("status", { enum: ["pending", "done", "failed"] }).notNull().default("pending"),
 });
 
 export const calls = pgTable("calls", {
@@ -59,7 +58,7 @@ export const calls = pgTable("calls", {
     .notNull()
     .references(() => tasks.id),
   vapiCallId: text("vapi_call_id").unique(),
-  status: text("status").notNull().default("pending"), // pending | completed | failed
+  status: text("status", { enum: ["pending", "completed", "failed"] }).notNull().default("pending"),
   recordingUrl: text("recording_url"),
   summary: text("summary"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

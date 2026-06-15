@@ -81,8 +81,8 @@ whatsappRouter.post("/incoming", async (req: Request, res: Response) => {
     // 4. Persist the inbound message.
     await createMessage({ sessionId: session.id, direction: "inbound", body, twilioSid });
 
-    // 5. Run the agent.
-    const reply = await generateReply(body);
+    // 5. Run the agent over the session's conversation history.
+    const reply = await generateReply({ sessionId: session.id });
 
     // 6. Persist and send the outbound reply.
     await createMessage({ sessionId: session.id, direction: "outbound", body: reply });

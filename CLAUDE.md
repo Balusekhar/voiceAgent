@@ -2,6 +2,17 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## What this app does
+
+An AI agent that makes **non-important phone calls on the user's behalf**. Busy people don't want to make low-stakes calls themselves, so they delegate them to the agent over WhatsApp. Examples a user might ask for:
+
+- Call a restaurant to book a table
+- Call a friend to ask if they're coming to the party
+- Call a plumber
+- Call a parent to check whether they took their medicine
+
+The agent **only makes calls** — it does not send emails, texts, or operate on any other channel. When a user requests a call, the agent figures out the goal, collects the target person's name and phone number (asking for anything missing), and records it as a `tasks` row (`status: "pending"`) tied to the user's current open session. Numbers are US numbers and stored in E.164 (`+1...`). The conversation/agent flow lives in [src/ai.ts](src/ai.ts) (system prompt + `generateReply`) and [src/tools.ts](src/tools.ts) (the `addTask` tool).
+
 ## Rules for the codebase
 - Put all the types in a types folder and import them from there.
 - When ever a new route is added, at the end give me a curl and Postman request to test it.

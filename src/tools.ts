@@ -1,6 +1,16 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { saveTask } from "./db/tasks.js";
+import {
+  saveTask,
+  getTaskWithUser,
+  getLatestPendingTask,
+} from "./db/tasks.js";
+import {
+  saveCall,
+  getPendingCallForTask,
+  getLatestCallForSession,
+} from "./db/calls.js";
+import { createOutboundCall } from "./vapi.js";
 
 /**
  * Returns the current date and time. The model can call this when it needs to
@@ -110,5 +120,97 @@ export function buildTools(ctx: { sessionId: number }) {
     },
   });
 
-  return { currentDateTime, addTask };
+  /**
+   * Places the actual outbound phone call for a recorded task via Vapi. This
+   * dials a real person, so the agent must confirm with the user first and only
+   * call this once they've said to go ahead.
+   */
+  const placeCall = tool({
+    description:
+      "Place the actual outbound phone call for a task that was already recorded with addTask. This DIALS A REAL PHONE, so only call it AFTER the user has explicitly confirmed they want the call made now. If no taskId is given, the most recent pending task in this conversation is used. Do not call this to merely record or change details — use addTask for that.",
+    inputSchema: z.object({
+      taskId: z
+        .number()
+        .optional()
+        .describe(
+          "The id returned by addTask. Omit to use the most recent pending task in this conversation."
+        ),
+    }),
+    execute: async ({ taskId }) => {
+      // Resolve the task: explicit id, else the latest pending task.
+      const resolvedId = taskId ?? (await getLatestPendingTask(ctx.sessionId))?.id;
+      if (!resolvedId) {
+        return {
+          placed: false,
+          reason: "no_task",
+          message: "There's no recorded call to place yet. Record it with addTask first.",
+        };
+      }
+
+      const task = await getTaskWithUser(resolvedId);
+      if (!task || task.sessionId !== ctx.sessionId) {
+        return { placed: false, reason: "not_found", message: "Couldn't find that task." };
+      }
+      if (!task.number || !task.target) {
+        return {
+          placed: false,
+          reason: "incomplete",
+          message: "That task is missing the target's name or number.",
+        };
+      }
+
+      // Guard against double-dialing the same task while a call is in flight.
+      const inFlight = await getPendingCallForTask(task.id);
+      if (inFlight) {
+        return {
+          placed: false,
+          reason: "already_in_progress",
+          callId: inFlight.vapiCallId,
+          message: "A call for this task is already in progress.",
+        };
+      }
+
+      const userName = task.session.user.name ?? "my client";
+      const call = await createOutboundCall({
+        number: task.number,
+        targetName: task.target,
+        userName,
+        goal: task.goal,
+      });
+      await saveCall({ taskId: task.id, vapiCallId: call.id });
+
+      return {
+        placed: true,
+        callId: call.id,
+        status: call.status ?? "queued",
+        target: task.target,
+        number: task.number,
+      };
+    },
+  });
+
+  /**
+   * Reports the status (and summary, once available) of the most recent call in
+   * this conversation, so the agent can answer "did the call go through?".
+   */
+  const getCallStatus = tool({
+    description:
+      "Check the status of the most recent phone call placed in this conversation. Use it when the user asks whether a call went through, what happened, or what the outcome was.",
+    inputSchema: z.object({}),
+    execute: async () => {
+      const call = await getLatestCallForSession(ctx.sessionId);
+      if (!call) {
+        return { found: false, message: "No call has been placed yet." };
+      }
+      return {
+        found: true,
+        callId: call.vapiCallId,
+        status: call.status,
+        summary: call.summary ?? null,
+        recordingUrl: call.recordingUrl ?? null,
+      };
+    },
+  });
+
+  return { currentDateTime, addTask, placeCall, getCallStatus };
 }

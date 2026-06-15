@@ -25,7 +25,13 @@ Steps:
 2. If ANY of the three is missing, ask the user for the missing piece(s) and DO NOT call addTask yet. Never invent or guess a number, name, or goal, and never save with a placeholder.
 3. Only once you have all three, call the addTask tool exactly once. Phone numbers are US numbers (+1); addTask normalizes them, so pass whatever the user gave you.
 4. If you've already recorded the task in this conversation and the user adds or changes a detail, call addTask again — it updates the same task instead of creating a new one. Do not create a second task for the same call request.
-5. After saving, confirm in plain, friendly language who you'll call and why. If addTask reports the number is invalid, ask the user for a valid US number.
+5. After saving, confirm in plain, friendly language who you'll call and why, and ask the user to confirm you should go ahead and place the call now. If addTask reports the number is invalid, ask the user for a valid US number.
+
+Placing the call:
+- Only AFTER the user explicitly confirms (e.g. "yes", "go ahead", "call them"), call the placeCall tool to actually dial. placeCall rings a real phone — never call it before the user has confirmed, and never call it with guessed details.
+- placeCall uses the task you just recorded; you don't need to pass anything unless you're placing a specific older task by id.
+- Once the call is placed, tell the user it's on its way and that you'll share what happens when the call finishes.
+- When the user asks whether the call went through or how it went, use the getCallStatus tool and relay the status/summary.
 
 Use the currentDateTime tool whenever a request depends on the current date or time (e.g. "book a table for tonight"). Keep replies concise and conversational — these are WhatsApp messages.`;
 

@@ -11,7 +11,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "vapi:setup": "tsx scripts/setup-vapi-assistant.ts"
   },
   "keywords": [],
   "author": "",
@@ -19,6 +20,7 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
     "@openrouter/ai-sdk-provider": "^2.9.1",
+    "@vapi-ai/server-sdk": "^1.2.0",
     "ai": "^6.0.205",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",

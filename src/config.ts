@@ -23,4 +23,15 @@ export const config = {
     // Default model slug passed to the OpenRouter provider. Override per-call as needed.
     model: process.env.OPENROUTER_MODEL ?? "openai/gpt-4o-mini",
   },
+  vapi: {
+    apiKey: required("VAPI_API_KEY"),
+    // The persistent assistant created by `npm run vapi:setup`. Fill this in
+    // after running that script (it prints the id).
+    assistantId: required("VAPI_ASSISTANT_ID"),
+    // The Vapi phone number (id, not the E.164 string) outbound calls dial from.
+    phoneNumberId: required("VAPI_PHONE_NUMBER_ID"),
+    // Optional shared secret. When set, the webhook rejects requests whose
+    // `x-vapi-secret` header doesn't match. Also sent on the assistant's server config.
+    webhookSecret: process.env.VAPI_WEBHOOK_SECRET,
+  },
 };

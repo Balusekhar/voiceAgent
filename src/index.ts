@@ -1,6 +1,7 @@
 import express, { Request, Response, NextFunction } from "express";
 import { config } from "./config.js";
 import { whatsappRouter } from "./routes/whatsapp.js";
+import { vapiRouter } from "./routes/vapi.js";
 
 const app = express();
 
@@ -17,6 +18,7 @@ app.get("/health", (_req: Request, res: Response) => {
 });
 
 app.use("/api/whatsapp", whatsappRouter);
+app.use("/webhook/vapi", vapiRouter);
 
 // 404 handler
 app.use((_req: Request, res: Response) => {
